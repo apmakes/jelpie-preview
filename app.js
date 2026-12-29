@@ -1,4 +1,4 @@
-import { IDS, MAX_QTY, PRODUCTS, SET, WELCOME, cleanCart, money, priceCart, validCode } from './catalog.mjs';
+import { IDS, MAX_QTY, PRODUCTS, SET, WELCOME, cleanCart, cleanRefund, money, priceCart, validCode } from './catalog.mjs';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -314,3 +314,31 @@ else if (!promo && !$('.plain') && !(Date.now() - Number(store.get(SEEN)) < 30 *
   document.addEventListener('mouseout', leaving);
   addEventListener('scroll', deep, { passive: true });
 }
+
+/* ---------- Refund survey ---------- */
+const survey = $('.survey');
+survey?.addEventListener('change', () => { $('[data-reaction]').hidden = survey.reaction.value !== 'yes'; });
+survey?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const error = $('.offer-error', survey), btn = $('.btn', survey), data = new FormData(survey);
+  const answers = { ...Object.fromEntries(data), products: data.getAll('products') };
+  const bad = cleanRefund(answers).error;
+  error.textContent = bad ?? '';
+  if (bad) return;
+  const demo = 'preview' in document.documentElement.dataset;
+  if (!demo) {
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/refund', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(answers) });
+      const out = await res.json();
+      if (!res.ok) throw new Error(out.error);
+    } catch (err) {
+      error.textContent = err instanceof TypeError || err instanceof SyntaxError ? 'We couldn’t send that. Check your connection and try again.' : err.message;
+      btn.disabled = false;
+      return;
+    }
+  }
+  $('[data-refund]').innerHTML = `<h1 tabindex="-1">Got it. Thank you.</h1><p class="lede">We’ll match this to your order and refund the card you paid with. The package is yours to keep.</p>${demo ? '<p class="small">This is a preview, so nothing was sent.</p>' : ''}`;
+  $('[data-refund] h1').focus();
+  scrollTo({ top: 0 });
+});

@@ -6,8 +6,15 @@ export const COMPANY = {
   legalName: null,
   address: null,
   supportEmail: null,
-  returnsPolicy: null,
 };
+
+// The money-back promise. Edit it here and every page follows.
+// days: how long people have after ordering. null shows a highlighted gap and blocks launch.
+export const GUARANTEE = {
+  days: null,
+  short: 'Not for you? Full refund and you keep it, after a short survey',
+};
+export const REFUND_REASONS = ['I didn’t notice a difference', 'It didn’t agree with me', 'I didn’t like the taste or format', 'My doctor or pharmacist advised against it', 'I stopped my medication', 'I changed my mind', 'Something else'];
 
 export const SET = { name: 'The Set', price: 9900 };
 
@@ -196,4 +203,14 @@ export function cleanContact({ email, phone, texts } = {}) {
   if (p && !/^[2-9]\d{9}$/.test(p)) return { error: 'That doesn’t look like a US phone number.' };
   if (p && texts !== true) return { error: 'Tick the box to agree to texts, or leave your number out.' };
   return { email: e || null, phone: p ? `+1${p}` : null };
+}
+
+export function cleanRefund({ email, products, reason, better, reaction } = {}) {
+  const who = cleanContact({ email });
+  if (who.error) return { error: String(email ?? '').trim() ? who.error : 'Add the email you ordered with.' };
+  const items = IDS.filter((id) => Array.isArray(products) && products.includes(id));
+  if (!items.length) return { error: 'Pick at least one product.' };
+  if (!REFUND_REASONS.includes(reason)) return { error: 'Pick the reason that fits best.' };
+  if (reaction !== 'yes' && reaction !== 'no') return { error: 'Tell us whether you had a reaction.' };
+  return { email: who.email, products: items, reason, better: String(better ?? '').trim().slice(0, 2000), reaction };
 }
