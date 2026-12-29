@@ -30,6 +30,7 @@ const html = `
     <g class="wound"></g><g class="drops"></g><g class="loose"></g>
   </svg>
   <div class="offer-say">
+    <svg class="lasso" aria-hidden="true"><path pathLength="1"/></svg>
     <h2 id="offer-title" tabindex="-1">There’s a code tied up in here.</h2>
     <p data-lead>${WELCOME.percent}% off your order. Tell us where to find you, then pull the thread.</p>
     <form novalidate>
@@ -120,28 +121,62 @@ export function openOffer({ onCode, onClose }) {
       if (!ready) { // still tied: it gives a little, then holds
         const u = pointAt(range[end.side]), dx = h.x - u.x, dy = h.y - u.y, l = Math.hypot(dx, dy) || 1, max = 420;
         end.hand = l > max ? { x: u.x + (dx / l) * max, y: u.y + (dy / l) * max } : h;
-        if (dist > 40) nudge();
+        if (dist > 40) nudge(end.side);
         return;
       }
       end.hand = h;
       if (dist > end.best) { goal = Math.min(1, goal + (dist - end.best) / need()); end.best = dist; }
     });
-    const drop = () => { if (!end.hand) return; end.hand = null; box.classList.remove('holding'); if (goal > 0.7) goal = 1; };
+    const drop = () => { if (!end.hand) return; if (!ready) nudge(end.side); end.hand = null; box.classList.remove('holding'); if (goal > 0.7) goal = 1; };
     end.tab.addEventListener('pointerup', drop);
     end.tab.addEventListener('pointercancel', drop);
     end.tab.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
-      if (ready) { puller = end; end.g.classList.add('out'); goal = 1; } else nudge();
+      if (ready) { puller = end; end.g.classList.add('out'); goal = 1; } else nudge(end.side);
     });
   }
-  let nudged = 0;
-  function nudge() {
-    if (performance.now() - nudged < 1500) return;
-    nudged = performance.now();
-    $('.offer-error').textContent = 'It’s still tied. Add your email or number first.';
-    if (matchMedia('(pointer: fine)').matches) form.email.focus();
+  /* Pulled too early: the line runs down and ties itself around the fields that need filling in. */
+  const say = $('.offer-say'), lasso = $('.lasso'), rope = lasso.firstElementChild;
+  let nudged = -Infinity, looping = [];
+  function lassoPath(side) {
+    const o = say.getBoundingClientRect(), W = o.width, right = side === 'b';
+    // Worked out as if coming from the left, then mirrored for the right-hand tab.
+    const at = (x, y) => `${(right ? W - x : x).toFixed(1)} ${y.toFixed(1)}`;
+    let d = '', y0 = -14, x0 = -14;
+    for (const el of [form.email, form.phone]) {
+      const r = el.getBoundingClientRect(), t = r.top - o.top, h = r.height, l = right ? o.right - r.right : r.left - o.left, e = l + r.width, c = 16;
+      // Arrive down the side, so the line never crosses a label, then go all the way round.
+      d += `${d ? '' : `M${at(x0, y0)}`}C${at(x0 - 13, y0 + (t - y0) * 0.45)} ${at(l - 1, t - 14)} ${at(l, t + c)}`
+        + `L${at(l, t + h - c)}Q${at(l, t + h)} ${at(l + c, t + h)}L${at(e - c, t + h)}Q${at(e, t + h)} ${at(e, t + h - c)}`
+        + `L${at(e, t + c)}Q${at(e, t)} ${at(e - c, t)}L${at(l + c, t)}Q${at(l, t)} ${at(l, t + c)}L${at(l, t + h * 0.6)}`;
+      x0 = l; y0 = t + h * 0.6;
+    }
+    return d;
   }
+  function nudge(side) {
+    if (performance.now() - nudged < 1700) return;
+    nudged = performance.now();
+    $('.offer-error').textContent = 'Not yet! Fill in either one, then pull.';
+    looping.forEach((x) => x.cancel());
+    rope.setAttribute('d', lassoPath(side));
+    box.classList.add('tied');
+    const ease = 'cubic-bezier(.5,.05,.2,1)';
+    looping = calm ? [] : [
+      rope.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 1150, easing: ease }),
+      // Each field jumps as the loop pulls tight around it.
+      ...[form.email, form.phone].map((el, i) => el.animate([{ transform: 'none' }, { transform: 'scale(.965)' }, { transform: 'scale(1.025)' }, { transform: 'none' }], { duration: 420, delay: 480 + i * 480, easing: 'ease-out' })),
+      rope.animate([{ strokeWidth: '6px' }, { strokeWidth: '9px' }, { strokeWidth: '6px' }], { duration: 420, delay: 1080 }),
+      $('.wound').animate([0, -26, 22, -14, 8, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 420 }),
+    ];
+    if (matchMedia('(pointer: fine)').matches) form.email.focus({ preventScroll: true });
+  }
+  form.addEventListener('input', () => { // let go
+    if (!box.classList.contains('tied')) return;
+    box.classList.remove('tied');
+    $('.offer-error').textContent = '';
+    if (!calm) rope.animate([{ strokeDashoffset: 0, opacity: 1 }, { strokeDashoffset: -1, opacity: 1 }], { duration: 600, easing: 'ease-in' });
+  });
 
   function simulate(end, dt) {
     const { pts } = end;
