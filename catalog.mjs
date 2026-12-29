@@ -18,6 +18,12 @@ export const REFUND_REASONS = ['I didn’t notice a difference', 'It didn’t ag
 
 export const SET = { name: 'The Set', price: 9900 };
 
+// PIN: CHANGE BEFORE GOING LIVE.
+// true  = the popup is a demo. It plays in full and gives the code, but saves nothing and sends nothing to Klaviyo.
+// false = signups are saved and sent to Klaviyo. Add KLAVIYO_API_KEY and KLAVIYO_LIST_ID first.
+// `npm run deploy` refuses to run while this is true.
+export const POPUP_DEMO = true;
+
 // The code inside the pull-to-unwrap popup. Change the percentage here and it changes everywhere,
 // checkout included. If it has already been used in Stripe, change the code as well.
 export const WELCOME = { code: 'ONELINE10', percent: 10 };

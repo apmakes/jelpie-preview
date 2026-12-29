@@ -1,11 +1,11 @@
 // The popup. One thread writes "jelpie" and then winds round the discount code.
 // Grab either loose end and pull: the name unravels, the winding comes off, the code is underneath.
 import logo from './logo.js';
-import { WELCOME, cleanContact } from './catalog.mjs';
+import { POPUP_DEMO, WELCOME, cleanContact } from './catalog.mjs';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NS = 'http://www.w3.org/2000/svg';
-const preview = 'preview' in document.documentElement.dataset;
+const demo = POPUP_DEMO || 'preview' in document.documentElement.dataset;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // Starts at the lower left and zigzags up over the code. One piece per pass, so each strand overlaps the last.
@@ -40,7 +40,7 @@ const html = `
       <input class="vh" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       <p class="offer-error" role="alert"></p>
       <button class="btn">Let me pull it</button>
-      <p class="small">${preview ? 'Preview only. Nothing you type here is saved.' : 'We’ll email you now and then. Unsubscribe any time. <a href="/jelpie-preview/policies#privacy">Privacy</a>'}</p>
+      <p class="small">${demo ? 'Demo only. Nothing you type here is saved.' : 'We’ll email you now and then. Unsubscribe any time. <a href="/jelpie-preview/policies#privacy">Privacy</a>'}</p>
     </form>
     <div class="offer-done" hidden>
       <button class="btn" type="button" data-use>Use my code</button>
@@ -254,7 +254,7 @@ export function openOffer({ onCode, onClose }) {
     const bad = cleanContact(values).error;
     error.textContent = bad ?? '';
     if (bad) return;
-    if (!preview) {
+    if (!demo) {
       btn.disabled = true;
       try {
         const res = await fetch('/api/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(values) });
