@@ -9,14 +9,16 @@ export const COMPANY = {
 };
 
 // The money-back promise. Edit it here and every page follows.
-// days: how long people have after ordering. null shows a highlighted gap and blocks launch.
+// REFUND_DAYS: how long people have after delivery. max: the most one refund can be, in cents (the price of the set).
+// One refund per customer. A person issues it in Stripe, so they check these limits, not the code.
+export const SET = { name: 'The Set', price: 9900 };
+const REFUND_DAYS = 30;
 export const GUARANTEE = {
-  days: null,
-  short: 'Not for you? Full refund and you keep it, after a short survey',
+  days: REFUND_DAYS,
+  max: SET.price,
+  short: `Not for you? Money back within ${REFUND_DAYS} days, up to $${SET.price / 100}, and you keep it after a short survey`,
 };
 export const REFUND_REASONS = ['I didn’t notice a difference', 'It didn’t agree with me', 'I didn’t like the taste or format', 'My doctor or pharmacist advised against it', 'I stopped my medication', 'I changed my mind', 'Something else'];
-
-export const SET = { name: 'The Set', price: 9900 };
 
 // PIN: CHANGE BEFORE GOING LIVE.
 // true  = the popup is a demo. It plays in full and gives the code, but saves nothing and sends nothing to Klaviyo.

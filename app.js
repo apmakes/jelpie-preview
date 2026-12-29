@@ -1,4 +1,4 @@
-import { IDS, MAX_QTY, PRODUCTS, SET, WELCOME, cleanCart, cleanRefund, money, priceCart, validCode } from './catalog.mjs';
+import { GUARANTEE, IDS, MAX_QTY, PRODUCTS, SET, WELCOME, cleanCart, cleanRefund, money, priceCart, validCode } from './catalog.mjs';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -338,7 +338,7 @@ survey?.addEventListener('submit', async (e) => {
       return;
     }
   }
-  $('[data-refund]').innerHTML = `<h1 tabindex="-1">Got it. Thank you.</h1><p class="lede">We’ll match this to your order and refund the card you paid with. The package is yours to keep.</p>${demo ? '<p class="small">This is a preview, so nothing was sent.</p>' : ''}`;
+  $('[data-refund]').innerHTML = `<h1 tabindex="-1">Got it. Thank you.</h1><p class="lede">We’ll match this to your order. If it’s your first refund and within ${GUARANTEE.days} days of delivery, we’ll refund the card you paid with, up to ${money(GUARANTEE.max)}. The package is yours to keep.</p>${demo ? '<p class="small">This is a preview, so nothing was sent.</p>' : ''}`;
   $('[data-refund] h1').focus();
   scrollTo({ top: 0 });
 });
