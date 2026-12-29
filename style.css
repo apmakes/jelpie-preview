@@ -161,3 +161,8 @@ summary::-webkit-details-marker{display:none}summary:after{content:"";flex:none;
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}@view-transition{navigation:none}}
 .plain h2 ~ ul { list-style: disc; padding-left: 1.2em; margin: .6em 0; }
+
+/* The logo as string */
+.js .sign{touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.grabbable,.grabbable .letter{cursor:grab}.pulling,.pulling *{cursor:grabbing!important}
+.scene .letter{pointer-events:stroke;touch-action:none}
+@media (prefers-reduced-motion:reduce){.js .sign{touch-action:auto}}

@@ -1,4 +1,5 @@
 import { GUARANTEE, IDS, MAX_QTY, PRODUCTS, SET, WELCOME, cleanCart, cleanRefund, money, priceCart, validCode } from './catalog.mjs';
+import { makeString } from './string.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -159,10 +160,11 @@ function tint() {
   $('.sign', top).classList.toggle('draw', show);
 }
 addEventListener('scroll', tint, { passive: true }); tint();
-$('.home').addEventListener('pointerenter', (e) => { // hover writes it again
-  const s = $('.sign', top);
-  if (e.pointerType !== 'mouse' || calm || s.getAnimations({ subtree: true }).some((a) => a.playState === 'running')) return;
-  s.classList.remove('draw'); s.getBoundingClientRect(); s.classList.add('draw');
+
+/* Every drawn logo is a real string: brush it, grab it, let go and it finds its shape again */
+if (!calm) $$('.sign').forEach((zone) => {
+  const svg = $('svg', zone), whole = svg.matches('.signature'); // the big ones run off both sides of the page
+  makeString({ svg, zone, paths: $$('.pen path', svg), dots: $$('.dot', svg), pins: whole ? ['start', 'end'] : [] });
 });
 
 /* ---------- Bag ---------- */

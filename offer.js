@@ -1,6 +1,7 @@
 // The popup. One thread writes "jelpie" and then winds round the discount code.
 // Grab either loose end and pull: the name unravels, the winding comes off, the code is underneath.
 import logo from './logo.js';
+import { makeString } from './string.js';
 import { POPUP_DEMO, WELCOME, cleanContact } from './catalog.mjs';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -66,6 +67,7 @@ export function openOffer({ onCode, onClose }) {
     const paths = (wrap ? ['edge', 'top'] : ['top']).map((c) => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('class', c); g.append(p); return p; });
     $('.wound').append(g);
     const len = paths[0].getTotalLength(), piece = { paths, len, from: total, to: total += len };
+    paths.forEach((p) => p.setAttribute('pathLength', len)); // keeps the dashes right while the string moves
     return piece;
   });
   const dots = logo.dots.map(([x, y, r], i) => {
@@ -103,6 +105,10 @@ export function openOffer({ onCode, onClose }) {
   });
 
   let ready = false, done = false, goal = 0, pulled = 0, puller = null, raf, last = performance.now(), gone = 0;
+  // The name in the popup is string too, until the thread starts coming off.
+  const letters = pieces.slice(first, first + logo.strokes.length).map((p) => p.paths[0]);
+  letters.forEach((p) => p.classList.add('letter'));
+  const name = calm ? null : makeString({ svg, zone: svg, paths: letters, dots: dots.map((d) => d.c), pins: ['start', 'end'], on: () => !puller || (done && performance.now() - gone > 2000) });
   const toSvg = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
   const need = () => Math.min(innerWidth * 0.62, innerHeight * 0.42, 330); // px of pull for the whole thing
 
@@ -113,7 +119,7 @@ export function openOffer({ onCode, onClose }) {
       end.tab.setPointerCapture(e.pointerId);
       end.hand = toSvg(e); end.start = [e.clientX, e.clientY]; end.best = 0;
       box.classList.add('holding');
-      if (ready) { puller = end; end.g.classList.add('out'); }
+      if (ready) { name?.rest(); puller = end; end.g.classList.add('out'); }
     });
     end.tab.addEventListener('pointermove', (e) => {
       if (!end.hand) return;
@@ -133,7 +139,7 @@ export function openOffer({ onCode, onClose }) {
     end.tab.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
-      if (ready) { puller = end; end.g.classList.add('out'); goal = 1; } else nudge(end.side);
+      if (ready) { name?.rest(); puller = end; end.g.classList.add('out'); goal = 1; } else nudge(end.side);
     });
   }
   /* Pulled too early: the line runs down and ties itself around the fields that need filling in. */
@@ -287,7 +293,7 @@ export function openOffer({ onCode, onClose }) {
   $('[data-use]').addEventListener('click', () => { box.close(); onClose(true); });
   $('[data-x]').addEventListener('click', () => box.close());
   box.addEventListener('pointerdown', (e) => { if (e.target === box) box.close(); });
-  box.addEventListener('close', () => { cancelAnimationFrame(raf); box.remove(); onClose(false); });
+  box.addEventListener('close', () => { cancelAnimationFrame(raf); name?.destroy(); box.remove(); onClose(false); });
 
   drawWound();
   box.showModal();
