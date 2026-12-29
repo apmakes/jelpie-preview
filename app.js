@@ -1,4 +1,4 @@
-import { IDS, MAX_QTY, PRODUCTS, SET, cleanCart, money, priceCart } from '/jelpie-preview/catalog.mjs';
+import { IDS, MAX_QTY, PRODUCTS, SET, WELCOME, cleanCart, money, priceCart, validCode } from './catalog.mjs';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -62,6 +62,11 @@ function shape(el, s) {
   }
   const L = small ? mid : w * 0.22, R = small ? mid : w * 0.78;
   const px = pack ? pack.x : mid, py = pack ? pack.y : h * 0.7;
+  if (kind === 'steps') { // runs through the three numbered stops
+    const y = pack.y0;
+    if (small) return [[-50, y - 16], [6, y - 4], [24, y + 26], [36, h * 0.46], [16, h * 0.6], [36, h - 130], [-50, h - 60]];
+    return [[-60, y + 24], [w * 0.1, y - 14], [w * 0.24, y + 14], [w * 0.4, y - 16], [w * 0.56, y + 14], [w * 0.72, y - 12], [w * 0.88, y + 14], [w + 60, y - 20]];
+  }
   if (kind === 'statement') {
     const y = small ? 80 : h * 0.17, low = h - (small ? 110 : h * 0.17);
     return [[-60, y], [w * 0.22, y - 34], [w * 0.55, y + 30], [w * 0.85, y - 14], [w + 90, y + 20], [w + 110, h * 0.5], [w + 60, low - 30], [w * 0.78, low + 12], [w * 0.5, low - 24], [L + 60, low + 14], [L, h - 40], [L, h], [L, h + 30]];
@@ -93,6 +98,8 @@ function measure() {
     s.w = box.width; s.h = box.height; s.top = box.top + scrollY; s.small = innerWidth <= 820;
     const pack = $('[data-pack]', s.el)?.getBoundingClientRect();
     s.pack = pack && { x: pack.left - box.left + pack.width / 2, y: pack.top - box.top + pack.height / 2, b: pack.bottom - box.top, band: parseFloat(getComputedStyle(s.el).paddingTop) };
+    const list = $('ol', s.el);
+    if (list) s.pack = { y0: list.getBoundingClientRect().top - box.top + 12 };
     s.path.setAttribute('d', curve(shape(s.el, s)));
   }
 }
@@ -159,7 +166,9 @@ $('.home').addEventListener('pointerenter', (e) => { // hover writes it again
 });
 
 /* ---------- Bag ---------- */
-const KEY = 'jelpie-bag';
+const KEY = 'jelpie-bag', CODE = 'jelpie-code';
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+let promo = validCode(store.get(CODE)) ? WELCOME.code : '';
 const read = () => { try { return cleanCart(JSON.parse(localStorage.getItem(KEY))); } catch { return {}; } };
 let cart = read();
 const dialog = $('[data-bag]'), body = $('[data-bag-body]');
@@ -174,10 +183,10 @@ function render() {
   const count = Object.values(cart).reduce((a, b) => a + b, 0), badge = $('[data-count]');
   badge.textContent = count; badge.hidden = !count;
   $('[data-open-bag]').setAttribute('aria-label', `Bag, ${count} item${count === 1 ? '' : 's'}`);
-  const { total, saved, sets } = priceCart(cart), have = IDS.filter((id) => cart[id]), miss = IDS.filter((id) => !cart[id]);
+  const { total, saved, sets, off } = priceCart(cart, promo), have = IDS.filter((id) => cart[id]), miss = IDS.filter((id) => !cart[id]);
   if (!count) { body.innerHTML = `<p class="lede" style="margin:26px 0">Nothing in here yet.</p><button class="btn" type="button" data-add="${IDS}">Add the set, ${money(SET.price)}</button>`; return; }
-  const withRest = priceCart({ ...cart, ...Object.fromEntries(miss.map((id) => [id, 1])) }).total;
-  const prev = $('.thread .on')?.style.strokeDashoffset ?? 1, off = 1 - have.length / 3;
+  const withRest = priceCart({ ...cart, ...Object.fromEntries(miss.map((id) => [id, 1])) }, promo).total;
+  const prev = $('.thread .on')?.style.strokeDashoffset ?? 1, rest = 1 - have.length / 3;
   body.innerHTML = `
     <div class="thread" aria-hidden="true"><svg viewBox="0 0 402 62"><path class="base" d="${thread}"/><path class="on" pathLength="1" d="${thread}" style="stroke-dashoffset:${prev}"/></svg></div>
     ${have.map((id) => `<div class="row"><img src="/jelpie-preview/img/${id}.webp" alt=""><div><b>${PRODUCTS[id].name}</b>${PRODUCTS[id].size}
@@ -185,6 +194,7 @@ function render() {
     ${miss.length ? `<p class="upsell">Add ${miss.map((id) => PRODUCTS[id].name).join(' and ')} to finish the set for ${money(withRest - total)} more. <button type="button" class="text-btn" data-add="${miss}">Finish the set</button></p>` : ''}
     <div class="sum">
       ${saved ? `<div><span>${sets > 1 ? `${sets} sets` : 'Set'} saving</span><span>−${money(saved)}</span></div>` : ''}
+      ${off ? `<div><span>${WELCOME.code}, ${WELCOME.percent}% off</span><span>−${money(off)}</span></div>` : '<form class="promo" data-promo><label class="vh" for="promo">Discount code</label><input id="promo" placeholder="Discount code" autocomplete="off"><button class="text-btn">Apply</button></form>'}
       <div><span>US shipping</span><span>Free</span></div>
       <div class="total"><span>Total</span><span>${money(total)}</span></div>
       <p role="alert" data-error></p>
@@ -193,20 +203,20 @@ function render() {
     </div>`;
   const on = $('.thread .on');
   on.getBoundingClientRect();
-  on.style.strokeDashoffset = off;
+  on.style.strokeDashoffset = rest;
 }
-async function checkout(btn) {
-  const error = $('[data-error]');
+async function checkout(btn, items = cart, error = $('[data-error]')) {
+  const label = btn.textContent;
   if ('preview' in document.documentElement.dataset) { error.textContent = 'This is a preview, so checkout is off.'; return; }
   btn.disabled = true; btn.textContent = 'Opening checkout'; error.textContent = '';
   try {
-    const res = await fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cart }) });
+    const res = await fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cart: items, code: promo }) });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
     location.href = data.url;
   } catch (e) {
     error.textContent = e instanceof TypeError || e instanceof SyntaxError ? 'We couldn’t reach checkout. Check your connection and try again.' : e.message;
-    btn.disabled = false; btn.textContent = 'Check out';
+    btn.disabled = false; btn.textContent = label;
   }
 }
 document.addEventListener('click', (e) => {
@@ -227,7 +237,80 @@ document.addEventListener('click', (e) => {
   }
   if (b.dataset.step) { const o = $('output', b.parentElement); o.textContent = clamp(Number(o.textContent) + Number(b.dataset.step), 1, MAX_QTY); }
   if (b.matches('[data-checkout]')) checkout(b);
+  if (b.matches('[data-buy-add]')) { save(chosen(cart)); if (!dialog.open) dialog.showModal(); }
+  if (b.matches('[data-buy-now]')) checkout(b, chosen({}), $('[data-buy-error]'));
+  if (b.matches('[data-offer]')) offer();
+  if (b.dataset.show) {
+    $$('[data-show]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    $$('[data-view]').forEach((x) => { x.hidden = x.dataset.view !== b.dataset.show; });
+    measure();
+  }
 });
 addEventListener('storage', (e) => { if (e.key === KEY) { cart = read(); render(); } });
-addEventListener('pageshow', (e) => { if (e.persisted) { cart = read(); render(); } });
+addEventListener('pageshow', (e) => { if (e.persisted) { cart = read(); render(); const b = $('[data-buy-now]'); if (b) { b.disabled = false; b.textContent = 'Buy it now'; } } });
 if ($('[data-clear-bag]')) save({}); else render();
+
+document.addEventListener('submit', (e) => {
+  if (!e.target.matches('[data-promo]')) return;
+  e.preventDefault();
+  const value = $('#promo').value;
+  if (validCode(value)) setCode(); else $('[data-error]').textContent = value.trim() ? 'That code doesn’t work.' : 'Type a code first.';
+});
+function setCode() { promo = WELCOME.code; store.set(CODE, promo); render(); price(); }
+
+/* ---------- Product pages ---------- */
+const buy = $('[data-buy]'), bar = $('[data-buybar]');
+const picked = () => $('[name=pick]:checked', buy);
+function chosen(base) { // what the buy box is set to, added to a bag
+  const n = Number($('.qty output', buy).textContent), next = { ...base };
+  for (const id of picked().value.split(',')) next[id] = (next[id] ?? 0) + n;
+  return next;
+}
+function price() {
+  if (!buy) return;
+  const n = Number($('.qty output', buy).textContent), sum = Number(picked().dataset.price) * n;
+  const now = promo ? Math.round(sum * (1 - WELCOME.percent / 100)) : sum;
+  $('[data-buy-add]', buy).textContent = `Add to bag, ${money(now)}`;
+  $('[data-bar-name]').textContent = picked().dataset.name.replace('Just ', '');
+  $('[data-bar-price]').textContent = `${money(now)}${promo ? ` with ${WELCOME.percent}% off` : ''}`;
+}
+if (buy) {
+  price();
+  buy.addEventListener('change', price);
+  buy.addEventListener('click', () => queueMicrotask(price));
+  new IntersectionObserver(([e]) => {
+    const on = !e.isIntersecting && e.boundingClientRect.top < 0;
+    bar.classList.toggle('on', on); bar.inert = !on;
+  }).observe($('[data-buy-now]'));
+  // Supliful quotes 3 to 5 business days to ship, then 2 to 4 to deliver.
+  const add = (n) => { const d = new Date(); while (n) { d.setDate(d.getDate() + 1); if (d.getDay() % 6) n--; } return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+  $('[data-arrives]').textContent = `Estimated arrival ${add(5)} to ${add(9)}`;
+}
+if (location.hash === '#bag') dialog.showModal();
+
+/* ---------- The offer ---------- */
+const SEEN = 'jelpie-offer';
+let offering = false;
+async function offer() {
+  if (offering) return;
+  offering = true;
+  if (dialog.open) dialog.close();
+  store.set(SEEN, Date.now());
+  const { openOffer } = await import('./offer.js');
+  openOffer({
+    onCode: setCode,
+    onClose(use) { offering = false; if (use && Object.keys(cart).length) dialog.showModal(); else if (use && !buy) $('#settle')?.scrollIntoView(); },
+  });
+}
+if (location.hash === '#offer') offer();
+else if (!promo && !$('.plain') && !(Date.now() - Number(store.get(SEEN)) < 30 * 864e5)) {
+  // Never in the way of buying: it waits, and stays quiet once there is something in the bag.
+  const arrived = Date.now();
+  const maybe = () => { if (offering || promo || dialog.open || Object.keys(cart).length || document.activeElement?.matches('input:not([type=radio])')) return; stop(); offer(); };
+  const leaving = (e) => { if (!e.relatedTarget && e.clientY <= 0 && Date.now() - arrived > 6000) maybe(); };
+  const deep = () => { if (!buy && Date.now() - arrived > 9000 && scrollY > innerHeight * 1.6) maybe(); };
+  const timer = buy ? setTimeout(maybe, 45000) : 0;
+  const stop = () => { clearTimeout(timer); document.removeEventListener('mouseout', leaving); removeEventListener('scroll', deep); };
+  document.addEventListener('mouseout', leaving);
+  addEventListener('scroll', deep, { passive: true });
+}
